@@ -34,7 +34,9 @@ verified, tried, and decided belongs in the commit message and the PR body.
 
 ## This repo
 
-- **Keep both steps of the `setup` oneshot** — the macaroon copy and the CA install; Helipad runs unprivileged and cannot read LND's root-owned, non-world-readable macaroon in place.
+- **Keep the `idmap` on LND's mount, and don't copy the macaroon onto `main`** — Helipad runs unprivileged and reads LND's root-owned macaroon only through that remap; a copy on `main` would put a node credential in every backup.
 - **Keep `main` throwing on a missing password or LND address** — it is what makes the password task blocking and stops the service coming up disconnected.
 - **Don't hash the password** — Helipad takes the password itself, not a digest.
 - **Import LND's host id and port from `lnd-startos/startos/interfaces`** rather than hardcoding, so a change on LND's side is a compile error here.
+- **Keep the reactive read of LND's `tls.cert` in `main`** — it looks unused, but Helipad's main branch pins the exact certificate it read at its start. Without the re-run it goes silent after LND reissues its certificate, with a green health check.
+- **The next build of this fork is in `UPDATING.md`, "The next build"** — `startos/helipadMain.ts` is the only place that names the Helipad commit and image.
