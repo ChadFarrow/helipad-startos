@@ -3,6 +3,7 @@ import {
   gRPCPort as lndGrpcPort,
 } from 'lnd-startos/startos/interfaces'
 import { manifest as lndManifest } from 'lnd-startos/startos/manifest'
+import { FileHelper } from '@start9labs/start-sdk'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
 import { uiPort } from './utils'
@@ -46,9 +47,18 @@ export const main = sdk.setupMain(async ({ effects }) => {
         subpath: 'admin',
         mountpoint: '/mnt/lnd',
         readonly: true,
+        // LND's credentials are root-owned; present them as helipad (uid 1000).
+        idmap: [{ fromId: 0, toId: 1000 }],
       }),
     'helipad-sub',
   )
+
+  // Helipad trusts only the exact certificate it read at its start, so after
+  // LND reissues its own (an LND update is enough) it reads no more boosts
+  // until it starts again. Reading the certificate here re-runs main then.
+  await FileHelper.string(`${await appSub.rootfs}/mnt/lnd/tls.cert`)
+    .read()
+    .const(effects)
 
   return sdk.Daemons.of(effects)
     .addOneshot('setup', {
@@ -57,7 +67,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         command: [
           'sh',
           '-c',
-          'chown -R helipad:helipad /data && cp /mnt/lnd/admin.macaroon /data/admin.macaroon && chown helipad:helipad /data/admin.macaroon && cp /mnt/lnd/tls.cert /usr/local/share/ca-certificates/lnd.crt && update-ca-certificates',
+          'chown -R helipad:helipad /data && cp /mnt/lnd/tls.cert /usr/local/share/ca-certificates/lnd.crt && update-ca-certificates',
         ],
         user: 'root',
       },
@@ -72,7 +82,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           HELIPAD_LISTEN_PORT: String(uiPort),
           HELIPAD_RUNAS_USER: 'helipad',
           HELIPAD_PASSWORD: password,
-          LND_ADMINMACAROON: '/data/admin.macaroon',
+          LND_MACAROON: '/mnt/lnd/admin.macaroon',
           LND_TLSCERT: '/mnt/lnd/tls.cert',
           LND_URL: lndUrl,
         },

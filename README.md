@@ -37,7 +37,7 @@
 
 One upstream image, with its CA store upgraded by the root `Dockerfile`, a temporary layer that comes out once upstream ships an image built on a fixed store.
 
-**`0.2.2:12.1` is a sideload build, not a registry release.** It pins Helipad's `main` branch — the `latest` tag of 2026-11-07, commit `3e08784a` — by digest in `startos/manifest/index.ts`, for the fractional `value_msat_total` fix (`2cdca7d6`), which no Helipad release has yet. That `main` also carries the LNClient rewrite of the LND connection; it still reads `LND_URL`, `LND_ADMINMACAROON` and `LND_TLSCERT`. No table changes since 0.2.2, so its migration is a no-op both ways and `0.2.2:12` can be installed again over it.
+**This fork builds Helipad's `main` branch, not a release.** `startos/helipadMain.ts` names the commit and pins the image by digest; it is the only place that does. The version is the official revision that the build wraps, then the number of the build on it: `0.2.2:13.1` is the first build on the official `0.2.2:13`. The next official release sorts above it and replaces it as an ordinary update. Going back to `0.2.2:13` is a downgrade that keeps all data. [UPDATING.md](UPDATING.md) has the steps for the next build.
 
 | Property      | Value                                                      |
 | ------------- | ---------------------------------------------------------- |
@@ -49,9 +49,9 @@ One upstream image, with its CA store upgraded by the root `Dockerfile`, a tempo
 | ------------- | --------------------------------------------------------- |
 | `helipad-sub` | The setup oneshot and the daemon — the one to `attach` to |
 
-**A oneshot runs as root before the daemon**, and does three things the application cannot do for itself: it takes ownership of the data directory, **copies LND's macaroon onto its own volume**, and installs LND's certificate into the container's trust store.
+**A oneshot runs as root before the daemon**, and does two things the application cannot do for itself: it takes ownership of the data directory, and installs LND's certificate into the container's trust store.
 
-The copy matters. LND's macaroon is root-owned and not world-readable on a read-only mount, and Helipad runs unprivileged — so it cannot read the original. A copy with its ownership changed is what makes the credential usable without running the application as root.
+**Helipad reads LND's admin macaroon in place, from the mount.** LND's credentials are root-owned and not world-readable, and Helipad runs unprivileged, so the mount remaps their owner (uid 0) to the `helipad` user (uid 1000).
 
 ## Volume and Data Layout
 
@@ -59,18 +59,15 @@ One volume, plus a read-only view of LND's.
 
 | Volume                        | Mount Point | Purpose                                                 |
 | ----------------------------- | ----------- | ------------------------------------------------------- |
-| `main`                        | `/data`     | The boostagram database, the store, and a macaroon copy |
+| `main`                        | `/data`     | The boostagram database and the store                   |
 | LND's `public` (ro), `admin/` | `/mnt/lnd`  | LND's TLS certificate and admin macaroon — nothing else |
 
-| Path             | Written by  | Holds                                                        |
-| ---------------- | ----------- | ------------------------------------------------------------ |
-| `database.db`    | Helipad     | Every boostagram it has seen, plus the triggers and settings |
-| `store.json`     | The package | The web login password                                       |
-| `admin.macaroon` | The oneshot | A readable copy of LND's admin macaroon                      |
+| Path          | Written by  | Holds                                                        |
+| ------------- | ----------- | ------------------------------------------------------------ |
+| `database.db` | Helipad     | Every boostagram it has seen, plus the triggers and settings |
+| `store.json`  | The package | The web login password                                       |
 
 The StartOS 0.3.5 package kept the database at `db/database.db`. Updating to `0.2.2:11` or later moves it to `database.db` in the version migration. **An install that has already run Helipad on `database.db` is left as it is**: Helipad created that file empty on its first start and refilled the boosts from LND, so both files hold data and the migration cannot tell which one is wanted. The triggers and settings from before the update stay in `db/database.db`.
-
-**A copy of LND's admin macaroon lives on this volume**, which means the volume — and every backup of it — carries full authority over your Lightning node. That is a consequence of how the credential has to be made readable, and it is worth knowing before deciding where backups go.
 
 ## File Models
 
@@ -94,13 +91,13 @@ One, and it is required.
 | ---------- | -------- | ---------------------- | ----------------------------------------------- | -------------------------------- |
 | LND        | Yes      | `lnd`, `sync-progress` | `public` tier `admin/`, read-only at `/mnt/lnd` | The node whose payments it reads |
 
-**This package uses LND's admin macaroon.** Helipad only reads, but the credential it is given is not read-only — anyone with this service's volume has full control of the node.
+**This package uses LND's admin macaroon.** Helipad only reads, but the credential it is given is not read-only. It stays on LND's volume and never reaches this service's volume or backups.
 
 **LND's sync check is required as well as its liveness.** StartOS reports the dependency unmet while LND is stopped or still catching up; the declaration itself does not hold Helipad's start.
 
 LND's gRPC address is resolved over the internal bridge, and **the service refuses to start if it does not resolve** rather than coming up disconnected. LND publishes that binding only after its wallet has first been unlocked, so the reactive read heals onto the real address at that point and then stays stable across later lock and unlock cycles.
 
-The certificate is pinned from the mount, and covers the bridge address LND is dialed at.
+Helipad reads the certificate from the mount at its start and then trusts only those exact bytes. LND reissues it when its addresses change, which an LND update is enough for. `main` reads the certificate reactively, so Helipad restarts on the new one; without that it would read no more boosts, with the health check still green.
 
 ## Network Access and Interfaces
 
@@ -120,7 +117,7 @@ Install raises a critical task to set the password. **Nothing runs until it is d
 
 After that, LND has to have been unlocked at least once so its gRPC binding exists — `main` refuses to start until it does. LND not running or not synced is reported as an unmet dependency.
 
-Once running, Helipad begins recording boostagrams as they arrive. It shows what it has seen since it started — there is no backfill of payments that arrived before it was installed.
+Once running, Helipad first reads from LND the payments that its database does not have yet, on a new install all of them, and then records boostagrams as they arrive.
 
 ## Actions
 
@@ -159,20 +156,19 @@ It reports that the interface is serving, not that the node connection is workin
 
 ## Backups and Restore
 
-The `main` volume is copied wholesale — `sdk.Backups.ofVolumes('main')`. That is the boostagram history, the password, **and the copy of LND's admin macaroon**.
+The `main` volume is copied wholesale — `sdk.Backups.ofVolumes('main')`. That is the boostagram history and the password; no LND credential.
 
-**Treat this backup as a Lightning credential**, not just an application backup. The macaroon copy in it grants full control of the node it came from.
+A restored instance comes back with its history and its password, and reads the macaroon from whatever LND is present on the new server. It still needs LND installed, unlocked, and synced before it will start.
 
-A restored instance comes back with its history and its password, and re-copies the macaroon from whatever LND is present on the new server — so the stale copy in the backup is replaced rather than used. It still needs LND installed, unlocked, and synced before it will start.
+**After a restore, Helipad sends the webhooks again for every boost since that backup**, received and sent: the restored database does not have them, so its first start catches up on them. What listens to a webhook and posts or pays must be off for that start. An update, a restart or a downgrade does not do this, because the database stays.
 
 ## Limitations and Differences
 
-1. **A copy of LND's admin macaroon is on the volume**, and therefore in every backup.
-2. **The password cannot be chosen**, only generated — and rotating it restarts the service.
-3. **The service will not start without a password**, without LND, or before LND's wallet has been unlocked once.
-4. **No backfill.** Helipad records boostagrams from when it starts; earlier payments are not imported.
-5. **Mainnet only.** LND's `admin/` tier carries the mainnet admin macaroon.
-6. **No configuration surface** beyond the password; everything else is Helipad's own.
+1. **The password cannot be chosen**, only generated — and rotating it restarts the service.
+2. **The service will not start without a password**, without LND, or before LND's wallet has been unlocked once.
+3. **A catch-up sends webhooks.** At each start Helipad reads the payments after the newest one in its database, and sends the webhooks of the matching triggers for each, received and sent. A normal restart sends only what happened while it was stopped. See [Backups and Restore](#backups-and-restore) for the case that sends more.
+4. **Mainnet only.** LND's `admin/` tier carries the mainnet admin macaroon.
+5. **No configuration surface** beyond the password; everything else is Helipad's own.
 
 ---
 
@@ -195,7 +191,7 @@ startos_managed_env_vars:
   - HELIPAD_LISTEN_PORT
   - HELIPAD_RUNAS_USER
   - HELIPAD_PASSWORD
-  - LND_ADMINMACAROON # a copy on this package's own volume
+  - LND_MACAROON # /mnt/lnd/admin.macaroon, read in place (Helipad 0.2.2 calls it LND_ADMINMACAROON)
   - LND_TLSCERT
   - LND_URL
 dependencies:
