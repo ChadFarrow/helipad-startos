@@ -5,10 +5,10 @@
  */
 export const helipadMain = {
   /** Commit of Podcastindex-org/helipad, from the image's revision label. */
-  commit: '7f3756c7681ef8f061a2a331e8fdabe14c7935b0',
+  commit: '6837d54ada7b427470f7fe251e686cf6ffccc125',
   /** Day the image was built. */
-  date: '2026-12-21',
+  date: '2026-12-28',
   /** Digest of the `latest` tag for all architectures. The tag itself moves. */
   digest:
-    'sha256:fe83fd3fca9a5a77010d515edf3f5ff295321ad558072054d222bb9dffdcab5f',
+    'sha256:364c9c125c3aa799f0063776a666111f7ba799e4ef308ce1f9ffb0994873083b',
 } as const

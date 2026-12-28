@@ -37,7 +37,7 @@
 
 One upstream image, with its CA store upgraded by the root `Dockerfile`, a temporary layer that comes out once upstream ships an image built on a fixed store.
 
-**This fork builds Helipad's `main` branch, not a release.** `startos/helipadMain.ts` names the commit and pins the image by digest; it is the only place that does. The version is the official revision that the build wraps, then the number of the build on it: `0.2.2:13.1` is the first build on the official `0.2.2:13`. The next official release sorts above it and replaces it as an ordinary update. Going back to `0.2.2:13` is a downgrade that keeps all data. [UPDATING.md](UPDATING.md) has the steps for the next build.
+**This fork builds Helipad's `main` branch, not a release.** `startos/helipadMain.ts` names the commit and pins the image by digest; it is the only place that does. The version is the official revision that the build wraps, then the number of the build on it: `0.2.2:13.2` is the second build on the official `0.2.2:13`. The next official release sorts above it and replaces it as an ordinary update. Going back to `0.2.2:13` is a downgrade that keeps all data. [UPDATING.md](UPDATING.md) has the steps for the next build.
 
 | Property      | Value                                                      |
 | ------------- | ---------------------------------------------------------- |
