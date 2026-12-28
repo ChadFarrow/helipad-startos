@@ -5,6 +5,7 @@
     "lnd-startos": "github:Start9Labs/lnd-startos#next"
   },
   "overrides": {
-    "@start9labs/start-sdk": "$@start9labs/start-sdk"
+    "@start9labs/start-sdk": "$@start9labs/start-sdk",
+    "fast-xml-parser": "~5.12.1"
   }
 }

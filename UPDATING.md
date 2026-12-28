@@ -8,7 +8,7 @@ Two files name a build: `startos/helipadMain.ts` (commit, date, image digest) an
 
 1. **Take the official package.** This fork holds Start9-Community `master` up to this commit:
 
-   `a4a721ed59a86b33f5daacca3071fb8b6511e7fa`
+   `c761c7665a8072a2184dcf8c8c7606fb530be953`
 
    Take only what came after it, then write the new commit there:
 
@@ -31,13 +31,13 @@ Two files name a build: `startos/helipadMain.ts` (commit, date, image digest) an
    echo "$DIGEST"
    ```
 
-   The commit is the one in `helipadMain.ts`: nothing is new, stop. The newest commit of `main` has no image yet: take the commit that the image holds, and say so.
+   The commit is the one in `helipadMain.ts`: nothing is new, stop. The newest commit of `main` has no image yet: take the commit that the image holds, and say so. A commit that does not compile never gets one (54ee1996, 2026-12-28: look at `gh run list -R Podcastindex-org/helipad`), and when two pushes build at the same time, `latest` can end on the older one: trust the label, not the date.
 
 3. **Read what changed.** In a clone of Podcastindex-org/helipad, with `OLD` from `helipadMain.ts` and `NEW` from step 2:
    - `git log --oneline OLD..NEW`, for the release notes: what a user notices, new defaults, a renamed setting.
    - Environment: `git diff OLD..NEW -- src/main.rs config_spec.toml helipad.conf`. A renamed variable goes into `startos/main.ts`.
    - **Database:** `git diff OLD..NEW -- dbif`. A new column or table needs nothing. If the change moves, renames or rewrites data that Helipad 0.2.2 reads, the way back is closed: set `down: IMPOSSIBLE` in `current.ts` and say so in the release notes.
-   - **Webhooks (BoostBot):** `git diff OLD..NEW -- src/poller.rs src/triggers.rs src/boost.rs dbif/src/boosts.rs dbif/src/sent_boosts.rs`. BoostBot posts a public Nostr note for a webhook and has no check of its age. So these three must stay true: a start reads only the payments after the newest one in the database (`get_last_boost_index_from_db`, `get_last_payment_index_from_db`), nothing empties or renumbers those tables, and the webhook JSON keeps `direction`, `index`, `time`, `action`, `value_msat` and `value_msat_total`. If one does not, the build must not ship before BoostBot is ready for it.
+   - **Webhooks (BoostBot):** `git diff OLD..NEW -- src/poller.rs src/triggers.rs src/boost.rs dbif/src/boosts.rs dbif/src/sent_boosts.rs`. BoostBot posts a public Nostr note for a webhook and has no check of its age. So these three must stay true: a start reads only the payments after the newest one in the database (`get_last_boost_index_from_db`, `get_last_payment_index_from_db`), nothing empties or renumbers those tables, and the webhook JSON keeps `direction`, `index`, `time`, `action`, `value_msat` and `value_msat_total`. If one does not, the build must not ship before BoostBot is ready for it. All that reads Chad's Helipad takes its webhook and answers 200; nothing calls its API (searched 2026-12-28). Helipad sends each webhook once: a slow, failed or refused one is never sent again.
 4. **Change the two files.** The version counts up: `0.2.2:13.1`, `0.2.2:13.2`, …, `0.2.2:13.10`. On a new official revision it starts again on that one: `0.2.2:14.1`, `0.2.3:0.1`. Keep the empty `up` and `down`, unless step 3 says otherwise.
 5. **Test before the PR.** `npm ci`, `npx tsc --noEmit`, and `npx prettier --config node_modules/@start9labs/start-sdk/prettier.config.json --check startos`. When step 3 found a change in the database or the webhooks, start the image with a fake LND on a database that the version before it made, with a webhook to localhost: only the payments made while it was stopped may arrive.
 6. **Build.** Open the PR into `community-master` (its check does not pack), then run the `Build` workflow on the branch: `gh workflow run build.yml --ref <branch>`. The run holds `helipad_x86_64.s9pk` and `helipad_aarch64.s9pk`. `gh run download` cannot read them, because they are not zipped: list them with `gh api repos/ChadFarrow/helipad-startos/actions/runs/<run>/artifacts`, get each with `gh api repos/ChadFarrow/helipad-startos/actions/artifacts/<id>/zip > <name>`, and compare `shasum -a 256` with the `digest` in the list.

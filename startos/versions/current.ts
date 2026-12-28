@@ -6,23 +6,24 @@ import { helipadMain } from '../helipadMain'
 // on it, which counts up. So it sorts above the official 0.2.2:13 and below the
 // next official release, which replaces it as an ordinary update.
 export const current = VersionInfo.of({
-  version: '0.2.2:13.1',
+  version: '0.2.2:13.2',
   releaseNotes: {
     en_US: `Sideload build. Runs Helipad's main branch from ${helipadMain.date} (commit ${helipadMain.commit.slice(0, 8)}) instead of the 0.2.2 release.
 
-**New**
+**New since 0.2.2:13.1**
 
-- A boost total that an app sends as a fraction, as Fountain does on each split, is read instead of shown as 0
-- Boost GIFs, a volume control for the boost sound, and a podcast picker in the trigger filter
-- More apps have an icon
+- A reply boost from a browser wallet is not offered a second time after it was paid
+- Saving the general settings keeps your custom boost sound. Clear its checkbox to remove it
+- A trigger keeps MIDI note 0 and velocity 0, and can match an amount that is not equal to a number
+- A trigger shows a webhook as failed when nothing answered, and as sent for each 2xx answer
+- Deleting a trigger also deletes its sound file, unless another trigger uses it
+- A report of sent boosts no longer holds received invoices
 
-**Changed**
+**Changed for programs that read the API**
 
-- Replying to a boost from the node is off. Replies from a WebLN browser wallet still work
-- Webhooks are now also sent for boosts you sent while Helipad was stopped
-- Sounds, MIDI and OSC no longer run for boosts that arrived while Helipad was stopped
+- \`/api/v1/boosts\`, \`streams\` and \`sent\` without \`old\` now start at the index and count up
 
-To go back to the official Helipad, open it in the Marketplace and select **Downgrade**: your boosts, triggers and settings stay.
+To go back, sideload the file of 0.2.2:13.1, or open Helipad in the Marketplace and select **Downgrade** for the official one: your boosts, triggers and settings stay. A custom sound of a trigger that you deleted does not come back.
 
 [All changes since 0.2.2](https://github.com/Podcastindex-org/helipad/compare/v0.2.2...${helipadMain.commit})`,
   },
