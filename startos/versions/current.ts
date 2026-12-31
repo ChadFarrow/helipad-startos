@@ -6,7 +6,7 @@ import { helipadMain } from '../helipadMain'
 // on it, which counts up. So it sorts above the official 0.2.2:13 and below the
 // next official release, which replaces it as an ordinary update.
 export const current = VersionInfo.of({
-  version: '0.2.2:13.2',
+  version: '0.2.2:13.3',
   releaseNotes: {
     en_US: `Sideload build. Runs Helipad's main branch from ${helipadMain.date} (commit ${helipadMain.commit.slice(0, 8)}) instead of the 0.2.2 release.
 
@@ -18,12 +18,18 @@ export const current = VersionInfo.of({
 - A trigger shows a webhook as failed when nothing answered, and as sent for each 2xx answer
 - Deleting a trigger also deletes its sound file, unless another trigger uses it
 - A report of sent boosts no longer holds received invoices
+- A webhook that does not answer in 10 seconds shows as failed, and no longer holds up the next boost. Helipad does not send it again
+- A lookup of a podcast name or a bitcoin price stops after 10 seconds too
+
+**After the update**
+
+- Sign in to Helipad once more. The password is the same
 
 **Changed for programs that read the API**
 
 - \`/api/v1/boosts\`, \`streams\` and \`sent\` without \`old\` now start at the index and count up
 
-To go back, sideload the file of 0.2.2:13.1, or open Helipad in the Marketplace and select **Downgrade** for the official one: your boosts, triggers and settings stay. A custom sound of a trigger that you deleted does not come back.
+To go back, sideload the file of 0.2.2:13.1, or open Helipad in the Marketplace and select **Downgrade** for the official one: your boosts, triggers and settings stay, and you sign in once more. A custom sound of a trigger that you deleted does not come back.
 
 [All changes since 0.2.2](https://github.com/Podcastindex-org/helipad/compare/v0.2.2...${helipadMain.commit})`,
   },
